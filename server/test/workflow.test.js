@@ -589,6 +589,44 @@ test(
         );
       },
     );
+    await t.test("estimate deletion enforces access, persists, revokes links and preserves history", async () => {
+      for (const status of ["draft", "sent", "approved"]) {
+        const raw = token();
+        const row = (await query(
+          "INSERT INTO estimates(project_id,title,client_email,items,status,approval_hash) VALUES($1,'Delete me',$2,$3,$4,$5) RETURNING *",
+          [project.id, client.email, JSON.stringify([{description:"Design",quantity:1,rate:50}]), status, digest(raw)],
+        )).rows[0];
+        const path = `/api/estimates/${row.id}`;
+        assert.equal((await call().delete(path)).status, 401);
+        for (const role of ["client", "developer", "outsider"])
+          assert.equal((await call().delete(path).set(auth(role))).status, 403);
+        assert.equal((await query("SELECT 1 FROM estimates WHERE id=$1", [row.id])).rowCount, 1);
+        const historyBefore = (await query("SELECT id FROM history WHERE project_id=$1", [project.id])).rows;
+        assert.equal((await call().delete(path).set(auth("admin"))).status, 204);
+        assert.equal((await query("SELECT 1 FROM estimates WHERE id=$1", [row.id])).rowCount, 0);
+        assert.equal((await call().get("/api/estimates").set(auth("admin"))).body.some(e => e.id === row.id), false);
+        assert.equal((await call().get(`${path}/pdf`).set(auth("admin"))).status, 404);
+        assert.equal((await call().post(`${path}/send`).set(auth("admin"))).status, 404);
+        assert.equal((await call().get(`/api/approval/${raw}`)).status, 404);
+        assert.equal((await call().get(`/api/approval/${raw}/pdf`)).status, 404);
+        assert.equal((await call().post(`/api/approval/${raw}`).send({name:"Client",accepted:true})).status, 409);
+        const historyAfter = (await query("SELECT * FROM history WHERE project_id=$1", [project.id])).rows;
+        assert.ok(historyBefore.every(h => historyAfter.some(a => a.id === h.id)));
+        assert.equal(historyAfter.filter(h => h.action === `Deleted EST-${row.number}`).length, 1);
+        assert.equal((await query("SELECT 1 FROM estimates WHERE id=$1", [estimate.id])).rowCount, 1);
+        assert.equal((await query("SELECT 1 FROM projects WHERE id=$1", [project.id])).rowCount, 1);
+        assert.equal((await call().delete(path).set(auth("admin"))).status, 404);
+      }
+      assert.equal((await call().delete("/api/estimates/not-a-uuid").set(auth("admin"))).status, 400);
+    });
+    await t.test("estimate deletion rolls back when its audit write fails", async () => {
+      const { transaction } = await import("../src/db.js");
+      const { deleteEstimate } = await import("../src/delete-estimate.js");
+      const { audit } = await import("../src/auth.js");
+      // A nonexistent actor causes a real PostgreSQL foreign-key failure in history.
+      await assert.rejects(transaction(db => deleteEstimate(db, estimate.id, {id:randomUUID(),name:"Missing"}, audit)), {code:"23503"});
+      assert.equal((await query("SELECT 1 FROM estimates WHERE id=$1", [estimate.id])).rowCount, 1);
+    });
     await t.test("team deletion enforces permissions and revokes access", async () => {
       const member = (await query(
         "INSERT INTO users(email,name,role,password_hash) VALUES('removed@example.com','Removed','developer',$1) RETURNING id",

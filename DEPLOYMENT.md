@@ -112,4 +112,4 @@ The deployment builds Angular with `/portal/` as its base href, copies only publ
 
 ### Email deliverability
 
-Production SMTP requires TLS (port 465 or STARTTLS). Set optional `MAIL_REPLY_TO` in the GitHub production environment to a monitored mailbox. Verify SPF, DKIM, and DMARC with the SMTP provider; see [email delivery documentation](doc/email-deliverability.md) for current measures and verification steps.
+Production SMTP requires TLS (port 465 or STARTTLS). Set optional `MAIL_REPLY_TO` in the GitHub production environment to a monitored mailbox. Verify SPF, DKIM, and DMARC with the SMTP provider; see [email delivery documentation](docs/email-deliverability.md) for current measures and verification steps.
