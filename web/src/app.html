@@ -603,7 +603,7 @@
                     (click)="sendEstimate(e)"
                   >
                     {{e.status==='sent'?'Resend':'Send'}} ↗</button
-                  >}@if(user()!.role==='client'&&e.status==='sent'){<button
+                  >}@if(admin()){<button class="button compact danger" [disabled]="busy()" (click)="confirmEstimateDelete(e)">Delete estimate</button>}@if(user()!.role==='client'&&e.status==='sent'){<button
                     class="button compact primary"
                     (click)="approveEstimate(e)"
                   >
@@ -728,12 +728,23 @@
     [class.detail-modal]="modal()==='detail'"
     role="dialog"
     aria-modal="true"
-    [attr.aria-label]="modal()==='detail'?'Ticket details':modal()"
+    [attr.aria-label]="modal()==='detail'?'Ticket details':modal()==='deleteEstimate'?'Delete estimate':modal()"
     (click)="$event.stopPropagation()"
   >
     <button class="modal-close" aria-label="Close dialog" (click)="close()">
       ×
     </button>
+    @if(modal()==='deleteEstimate' && estimateDeleteTarget(); as target){
+      <span class="eyebrow">ESTIMATES</span>
+      <h2>Delete estimate?</h2>
+      <p><strong>EST-{{target.number.toString().padStart(4,'0')}} · {{target.title}}</strong></p>
+      <p>This permanently deletes the estimate. Its approval link and PDF will no longer be available. Previously sent emails and downloaded copies cannot be recalled. Project activity history will be preserved. This cannot be undone.</p>
+      @if(error()){<p role="alert">{{error()}}</p>}
+      <div class="form-footer">
+        <button class="button" [disabled]="busy()" (click)="close()">Cancel</button>
+        <button class="button danger" [disabled]="busy()" (click)="deleteEstimate()">{{busy() ? 'Deleting…' : 'Delete estimate'}}</button>
+      </div>
+    }
     @if(modal()==='deleteTeam' && deleteTarget(); as target){
     <span class="eyebrow">TEAM & ACCESS</span>
     <h2>Delete {{target.kind}}?</h2>

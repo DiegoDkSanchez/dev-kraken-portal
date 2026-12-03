@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+checked=' '
+while read -r local_ref local_oid remote_ref remote_oid; do
+  # Deleting a remote ref has no code to verify.
+  [[ "$local_oid" =~ ^0+$ ]] && continue
+  commit=$(git rev-parse --verify "${local_oid}^{commit}")
+  [[ "$checked" == *" $commit "* ]] && continue
+  checked+="$commit "
+  echo "Verifying E2E before pushing $local_ref to $remote_ref"
+  # Keep Docker from consuming the remaining ref updates on stdin.
+  bash "$root/scripts/verify-e2e.sh" "$commit" </dev/null
+done

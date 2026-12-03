@@ -14,7 +14,12 @@
     "db:migrate": "npm run migrate -w server",
     "db:seed": "npm run seed -w server",
     "build:pages": "npm run build -- --base-href=/portal/ && node scripts/build-pages.mjs",
-    "test:pages": "node --test scripts/build-pages.test.mjs"
+    "test:pages": "node --test scripts/build-pages.test.mjs",
+    "test:e2e": "npm --prefix e2e test",
+    "test:e2e:report": "npm --prefix e2e run report",
+    "test:e2e:verify": "bash scripts/verify-e2e.sh",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "test:hooks": "node --test scripts/pre-push.test.mjs"
   },
   "dependencies": {
     "@angular/common": "^22.2.5",
