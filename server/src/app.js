@@ -597,6 +597,7 @@ app.post("/api/estimates", roles("admin"), async (req, res) => {
         .array(
           z
             .object({
+              billing_period: z.enum(["initial", "monthly"]).default("initial"),
               description: text,
               quantity: z.number().positive().max(100000),
               rate: z.number().nonnegative().max(1000000),

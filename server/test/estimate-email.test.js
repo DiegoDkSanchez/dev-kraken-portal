@@ -37,3 +37,15 @@ test('email serializes with HTML, plain text, and PDF attachment', async () => {
   const raw = result.message.toString();
   for (const type of ['multipart/alternative','text/plain','text/html','application/pdf']) assert.ok(raw.includes(type));
 });
+test('estimate email separates initial and monthly totals, including legacy items', () => {
+  const email = estimateEmail({...estimate, items: [
+    {quantity: 2, rate: 100},
+    {quantity: 1, rate: 50, billing_period: 'initial'},
+    {quantity: 2, rate: 15, billing_period: 'monthly'},
+    {quantity: 1, rate: 20, billing_period: 'monthly'},
+  ]}, project, link);
+  for (const body of [email.text, email.html]) {
+    assert.ok(body.includes('$250.00 initial payment; $50.00 / month'));
+    assert.ok(!body.includes('$300.00'));
+  }
+});

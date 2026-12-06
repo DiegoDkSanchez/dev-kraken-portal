@@ -161,7 +161,7 @@ export class App {
     client_email: "",
     currency: "USD",
     notes: "",
-    items: [{ description: "", quantity: 1, rate: 0 }],
+    items: [{ description: "", quantity: 1, rate: 0, billing_period: "initial" }],
   };
   invitationForm = {
     name: "",
@@ -416,12 +416,22 @@ export class App {
       day: "numeric",
     });
   }
-  money(e: any) {
+  readonly paymentSections = [
+    { key: "initial", label: "Initial payment" },
+    { key: "monthly", label: "Monthly" },
+  ];
+  paymentItems(e: any, period: string) {
+    return e.items.filter((item: any) => (item.billing_period || "initial") === period);
+  }
+  removeEstimateItem(item: any) {
+    this.estimateForm.items.splice(this.estimateForm.items.indexOf(item), 1);
+  }
+  money(e: any, period = "initial") {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: e.currency || "USD",
     }).format(
-      e.items.reduce(
+      this.paymentItems(e, period).reduce(
         (sum: number, i: any) =>
           sum + Math.round(i.quantity * i.rate * 100) / 100,
         0,
@@ -614,7 +624,7 @@ export class App {
       client_email: "",
       currency: "USD",
       notes: "",
-      items: [{ description: "", quantity: 1, rate: 0 }],
+      items: [{ description: "", quantity: 1, rate: 0, billing_period: "initial" }],
     };
     this.modal.set("estimate");
   }

@@ -11,8 +11,10 @@
     >
     <h1>{{e.title}}</h1>
     <p>{{e.project_name}} · {{e.client_name}}</p>
+    @for(section of paymentSections; track section.key){
+    <h3>{{section.label}}</h3>
     <div class="estimate-lines">
-      @for(item of e.items; track $index){
+      @for(item of paymentItems(e, section.key); track $index){
       <div>
         <span
           >{{item.description}}<small
@@ -23,8 +25,9 @@
       }
     </div>
     <div class="estimate-total">
-      <span>Total</span><strong>{{money(e)}}</strong>
+      <span>{{section.label}} total</span><strong>{{money(e, section.key)}}</strong>
     </div>
+    }
     <p class="prewrap">{{e.notes}}</p>
     <button
       class="button"
@@ -583,7 +586,7 @@
                 ><b class="table-title">{{e.title}}</b>
               </td>
               <td>{{e.client_name}}<small>{{e.project_name}}</small></td>
-              <td class="amount">{{money(e)}}</td>
+              <td class="amount">{{money(e)}} initial<br />{{money(e, "monthly")}} / month</td>
               <td>
                 <span [class]="'estimate-status '+e.status"
                   >{{e.status|titlecase}}</span
@@ -1018,39 +1021,41 @@
           </select></label
         >
       </div>
-      <div class="line-items">
+      @for(section of paymentSections; track section.key){
+      <section class="line-items" [attr.aria-label]="section.label">
+        <h3>{{section.label}}</h3>
         <div class="line-items-head">
           <span>Description</span><span>Qty</span><span>Rate</span><span></span>
         </div>
-        @for(item of estimateForm.items;track $index;let i=$index){
+        @for(item of paymentItems(estimateForm, section.key);track item;let i=$index){
         <div class="line-item">
           <input
-            [attr.aria-label]="'Item '+(i+1)+' description'"
-            [name]="'description'+i"
+            [attr.aria-label]="section.label+' item '+(i+1)+' description'"
+            [name]="section.key+'description'+i"
             [(ngModel)]="item.description"
             required
             maxlength="200"
           /><input
-            [attr.aria-label]="'Item '+(i+1)+' quantity'"
+            [attr.aria-label]="section.label+' item '+(i+1)+' quantity'"
             type="number"
             min="0.01"
             step="0.01"
-            [name]="'qty'+i"
+            [name]="section.key+'qty'+i"
             [(ngModel)]="item.quantity"
             required
           /><input
-            [attr.aria-label]="'Item '+(i+1)+' rate'"
+            [attr.aria-label]="section.label+' item '+(i+1)+' rate'"
             type="number"
             min="0"
             step="0.01"
-            [name]="'rate'+i"
+            [name]="section.key+'rate'+i"
             [(ngModel)]="item.rate"
             required
           /><button
             type="button"
-            aria-label="Remove item"
+            [attr.aria-label]="'Remove '+section.label+' item '+(i+1)"
             [disabled]="estimateForm.items.length===1"
-            (click)="estimateForm.items.splice(i,1)"
+            (click)="removeEstimateItem(item)"
           >
             ×
           </button>
@@ -1058,14 +1063,15 @@
         }<button
           type="button"
           class="text-button"
-          (click)="estimateForm.items.push({description:'',quantity:1,rate:0})"
+          (click)="estimateForm.items.push({description:'',quantity:1,rate:0,billing_period:section.key})"
         >
-          ＋ Add item
+          ＋ Add {{section.label.toLowerCase()}} item
         </button>
-      </div>
-      <div class="estimate-total">
-        <span>Total</span><strong>{{money(estimateForm)}}</strong>
-      </div>
+        <div class="estimate-total">
+          <span>{{section.label}} total</span><strong>{{money(estimateForm, section.key)}}</strong>
+        </div>
+      </section>
+      }
       <label
         >Notes<textarea
           name="notes"
