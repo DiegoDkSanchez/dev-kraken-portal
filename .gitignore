@@ -16,3 +16,6 @@ infra/.terraform/
 .gcloud/
 
 .gh/
+
+# Playwright recordings and reports
+e2e/artifacts/

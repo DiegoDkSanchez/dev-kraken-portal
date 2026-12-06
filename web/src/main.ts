@@ -141,6 +141,7 @@ export class App {
   approvalName = "";
   approvalAccepted = false;
   projectEditId = "";
+  estimateDeleteTarget = signal<any>(null);
   projectDeleteTarget = signal<Project | null>(null);
   projectFiles = signal<any[]>([]);
   projectStatus = "estimated";
@@ -623,6 +624,23 @@ export class App {
       await this.refresh();
       this.modal.set("");
       this.toast("Estimate created");
+    });
+  }
+  confirmEstimateDelete(e: any) {
+    this.error.set("");
+    this.estimateDeleteTarget.set(e);
+    this.modal.set("deleteEstimate");
+  }
+  deleteEstimate() {
+    const estimate = this.estimateDeleteTarget();
+    if (!estimate) return;
+    this.run(async () => {
+      await this.request(`/estimates/${estimate.id}`, "DELETE");
+      this.estimates.update(estimates => estimates.filter(e => e.id !== estimate.id));
+      this.modal.set("");
+      this.estimateDeleteTarget.set(null);
+      this.previousFocus?.focus();
+      this.toast("Estimate deleted");
     });
   }
   sendEstimate(e: any) {

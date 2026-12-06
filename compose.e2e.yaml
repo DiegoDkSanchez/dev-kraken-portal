@@ -1,0 +1,91 @@
+# Disposable sandbox. No host ports or manual-sandbox volumes are shared.
+name: kraken-e2e
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.local
+  init: true
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: kraken_e2e
+      POSTGRES_USER: kraken_e2e
+      POSTGRES_PASSWORD: e2e-only-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kraken_e2e -d kraken_e2e"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  mail:
+    image: axllent/mailpit:v1.27
+
+  api:
+    <<: *app
+    command: ["node", "server/src/index.js"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://kraken_e2e:e2e-only-password@postgres:5432/kraken_e2e
+      PORT: "4000"
+      APP_URL: http://web:4200
+      CORS_ORIGINS: http://web:4200
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      MAIL_FROM: portal@kraken.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mail:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  seed:
+    <<: *app
+    command: ["npm", "run", "db:seed"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://kraken_e2e:e2e-only-password@postgres:5432/kraken_e2e
+      ALLOW_DEMO_SEED: "true"
+      DEMO_PASSWORD: Local-demo-password-123
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["npm", "start", "--", "--allowed-hosts"]
+    environment:
+      NG_CLI_ANALYTICS: "false"
+    volumes:
+      - ./e2e/config.js:/app/web/public/config.js:ro
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  e2e:
+    build: ./e2e
+    init: true
+    ipc: host
+    environment:
+      E2E_BASE_URL: http://web:4200
+      E2E_MAILPIT_URL: http://mail:8025
+    volumes:
+      - ./e2e/artifacts:/artifacts
+    depends_on:
+      web:
+        condition: service_healthy

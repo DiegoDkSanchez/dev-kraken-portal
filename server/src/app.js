@@ -19,6 +19,7 @@ import {
 import { sendMail } from "./mail.js";
 import { estimateEmail } from "./estimate-email.js";
 import { estimatePDF } from "./pdf.js";
+import { deleteEstimate } from "./delete-estimate.js";
 const app = express();
 app.set("trust proxy", 1);
 app.use(helmet());
@@ -629,6 +630,11 @@ app.post("/api/estimates", roles("admin"), async (req, res) => {
     return rows[0];
   });
   res.status(201).json(publicEstimate(result));
+});
+app.delete("/api/estimates/:id", roles("admin"), async (req, res) => {
+  const estimateId = id.parse(req.params.id);
+  await transaction((db) => deleteEstimate(db, estimateId, req.user, audit));
+  res.sendStatus(204);
 });
 app.get(
   "/api/estimates/:id/pdf",
