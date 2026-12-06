@@ -6,8 +6,9 @@ export function estimateEmail(estimate, project, link) {
     throw new Error('Estimate email links must use HTTPS in production');
   }
   const reference = `EST-${estimate.number}`;
-  const total = new Intl.NumberFormat('en-US', {style:'currency', currency:estimate.currency || 'USD'}).format(
-    estimate.items.reduce((sum, item) => sum + Math.round(item.quantity * item.rate * 100) / 100, 0));
+  const totalFor = (period) => new Intl.NumberFormat('en-US', {style:'currency', currency:estimate.currency || 'USD'}).format(
+    estimate.items.filter(item => (item.billing_period || "initial") === period).reduce((sum, item) => sum + Math.round(item.quantity * item.rate * 100) / 100, 0));
+  const total = `${totalFor("initial")} initial payment; ${totalFor("monthly")} / month`;
   const subject = `DEV KRAKEN | Estimate ${reference} for ${project.name}`.replace(/[\r\n]+/g, ' ');
   const text = `Dear ${project.client_name},
 

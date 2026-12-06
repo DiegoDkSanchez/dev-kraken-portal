@@ -29,24 +29,28 @@ export function estimatePDF(estimate, project) {
       )
       .text(`For ${estimate.client_email}`);
     doc.moveDown(2);
-    let total = 0;
-    for (const item of estimate.items) {
-      const amount = Math.round(item.quantity * item.rate * 100) / 100;
-      total += Math.round(amount * 100);
-      doc.fillColor("#011F4B").fontSize(12).text(item.description);
+    for (const [period, label] of [["initial", "Initial payment"], ["monthly", "Monthly"]]) {
+      doc.fillColor("#011F4B").fontSize(16).text(label).moveDown();
+      let total = 0;
+      for (const item of estimate.items.filter(item => (item.billing_period || "initial") === period)) {
+        const amount = Math.round(item.quantity * item.rate * 100) / 100;
+        total += Math.round(amount * 100);
+        doc.fillColor("#011F4B").fontSize(12).text(item.description);
+        doc
+          .fontSize(10)
+          .fillColor("#62727B")
+          .text(
+            `${item.quantity} × ${estimate.currency} ${item.rate.toFixed(2)}     ${estimate.currency} ${amount.toFixed(2)}`,
+          );
+        doc.moveDown();
+      }
       doc
-        .fontSize(10)
-        .fillColor("#62727B")
-        .text(
-          `${item.quantity} × ${estimate.currency} ${item.rate.toFixed(2)}     ${estimate.currency} ${amount.toFixed(2)}`,
-        );
+        .moveDown()
+        .fillColor("#011F4B")
+        .fontSize(18)
+        .text(`${label} total  ${estimate.currency} ${(total / 100).toFixed(2)}`);
       doc.moveDown();
     }
-    doc
-      .moveDown()
-      .fillColor("#011F4B")
-      .fontSize(18)
-      .text(`Total  ${estimate.currency} ${(total / 100).toFixed(2)}`);
     if (estimate.notes) doc.moveDown().fontSize(10).text(estimate.notes);
     if (estimate.approved_at)
       doc

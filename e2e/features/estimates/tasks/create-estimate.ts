@@ -16,9 +16,9 @@ export class CreateEstimate implements Task {
     await page.getByLabel('Title', { exact: true }).fill(d.title);
     await page.getByLabel('Client email', { exact: true }).fill(d.email);
     await page.getByRole('combobox', { name: 'Currency', exact: true }).selectOption('USD');
-    await page.getByRole('textbox', { name: 'Item 1 description', exact: true }).fill(d.description);
-    await page.getByLabel('Item 1 quantity', { exact: true }).fill(String(d.quantity));
-    await page.getByLabel('Item 1 rate', { exact: true }).fill(String(d.rate));
+    await page.getByRole('textbox', { name: 'Initial payment item 1 description', exact: true }).fill(d.description);
+    await page.getByLabel('Initial payment item 1 quantity', { exact: true }).fill(String(d.quantity));
+    await page.getByLabel('Initial payment item 1 rate', { exact: true }).fill(String(d.rate));
     await page.getByLabel('Notes', { exact: true }).fill(d.notes);
     await page.getByRole('button', { name: 'Create estimate', exact: true }).click();
     await expect(estimateRow(actor, d.title).getByText('Draft', { exact: true })).toBeVisible();
