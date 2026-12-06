@@ -601,6 +601,7 @@
                   >
                     ↓ PDF</button
                   >@if(admin()&&e.status!=='approved'){<button
+                    class="button compact" [disabled]="busy()" (click)="editEstimate(e)">Edit estimate</button><button
                     class="button compact dark"
                     [disabled]="busy()"
                     (click)="sendEstimate(e)"
@@ -987,7 +988,8 @@
       </aside>
     </div>
     } @if(modal()==='estimate'){<span class="eyebrow">ESTIMATES</span>
-    <h2>New estimate</h2>
+    <h2>{{estimateEditId ? 'Edit estimate' : 'New estimate'}}</h2>
+    @if(estimateEditWasSent){<p>Saving returns this estimate to draft and disables its previous approval link. Send it again when ready.</p>}
     <form (ngSubmit)="createEstimate()">
       <label
         >Project<select
@@ -1021,6 +1023,10 @@
           </select></label
         >
       </div>
+      <label class="check"><input type="checkbox" name="pdfSpanish"
+        [ngModel]="estimateForm.pdf_language === 'es'"
+        (ngModelChange)="estimateForm.pdf_language = $event ? 'es' : 'en'" />PDF in Spanish</label>
+      <p class="pdf-language-help">Unchecked: English. Only PDF labels change; descriptions and notes stay as entered.</p>
       @for(section of paymentSections; track section.key){
       <section class="line-items" [attr.aria-label]="section.label">
         <h3>{{section.label}}</h3>
@@ -1083,7 +1089,7 @@
       <div class="form-footer">
         <button type="button" class="button" (click)="close()">Cancel</button
         ><button class="button primary" [disabled]="busy()">
-          Create estimate
+          {{estimateEditId ? 'Save changes' : 'Create estimate'}}
         </button>
       </div>
     </form>

@@ -155,11 +155,14 @@ export class App {
     assignee_id: "",
   };
   comment = "";
+  estimateEditId = "";
+  estimateEditWasSent = false;
   estimateForm = {
     project_id: "",
     title: "",
     client_email: "",
     currency: "USD",
+    pdf_language: "en",
     notes: "",
     items: [{ description: "", quantity: 1, rate: 0, billing_period: "initial" }],
   };
@@ -618,22 +621,40 @@ export class App {
     });
   }
   openEstimate() {
+    this.estimateEditId = "";
+    this.estimateEditWasSent = false;
     this.estimateForm = {
       project_id: this.selectedProject(),
       title: "",
       client_email: "",
       currency: "USD",
+      pdf_language: "en",
       notes: "",
       items: [{ description: "", quantity: 1, rate: 0, billing_period: "initial" }],
     };
     this.modal.set("estimate");
   }
+  editEstimate(e: any) {
+    this.estimateEditId = e.id;
+    this.estimateEditWasSent = e.status === "sent";
+    this.estimateForm = {
+      project_id: e.project_id,
+      title: e.title,
+      client_email: e.client_email,
+      currency: e.currency,
+      pdf_language: e.pdf_language || "en",
+      notes: e.notes,
+      items: e.items.map((item: any) => ({ ...item, billing_period: item.billing_period || "initial" })),
+    };
+    this.modal.set("estimate");
+  }
   createEstimate() {
     this.run(async () => {
-      await this.request("/estimates", "POST", this.estimateForm);
+      const editing = !!this.estimateEditId;
+      await this.request(editing ? `/estimates/${this.estimateEditId}` : "/estimates", editing ? "PUT" : "POST", this.estimateForm);
       await this.refresh();
       this.modal.set("");
-      this.toast("Estimate created");
+      this.toast(editing ? "Estimate updated" : "Estimate created");
     });
   }
   confirmEstimateDelete(e: any) {
