@@ -585,13 +585,13 @@ app.get("/api/estimates", roles("admin", "client"), async (req, res) => {
   );
   res.json(rows.map(publicEstimate));
 });
-app.post("/api/estimates", roles("admin"), async (req, res) => {
-  const input = z
+const estimateInput = z
     .object({
       project_id: id,
       title: text,
       client_email: z.email(),
       currency: z.enum(["USD", "EUR", "GBP"]).default("USD"),
+      pdf_language: z.enum(["en", "es"]).default("en"),
       notes: z.string().max(10000).default(""),
       items: z
         .array(
@@ -607,12 +607,14 @@ app.post("/api/estimates", roles("admin"), async (req, res) => {
         .min(1)
         .max(50),
     })
-    .strict()
-    .parse(req.body);
+    .strict();
+
+app.post("/api/estimates", roles("admin"), async (req, res) => {
+  const input = estimateInput.parse(req.body);
   const result = await transaction(async (db) => {
     await projectAccess(req.user, input.project_id, db);
     const { rows } = await db.query(
-      "INSERT INTO estimates(project_id,title,client_email,currency,items,notes,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+      "INSERT INTO estimates(project_id,title,client_email,currency,items,notes,created_by,pdf_language) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
       [
         input.project_id,
         input.title,
@@ -621,6 +623,7 @@ app.post("/api/estimates", roles("admin"), async (req, res) => {
         JSON.stringify(input.items),
         input.notes,
         req.user.id,
+        input.pdf_language,
       ],
     );
     await audit(db, {
@@ -631,6 +634,25 @@ app.post("/api/estimates", roles("admin"), async (req, res) => {
     return rows[0];
   });
   res.status(201).json(publicEstimate(result));
+});
+app.put("/api/estimates/:id", roles("admin"), async (req, res) => {
+  const estimateId = id.parse(req.params.id);
+  const input = estimateInput.parse(req.body);
+  const result = await transaction(async (db) => {
+    const { rows: existing } = await db.query("SELECT * FROM estimates WHERE id=$1 FOR UPDATE", [estimateId]);
+    const current = existing[0];
+    if (!current) fail(404, "Estimate not found");
+    if (current.status === "approved") fail(409, "Approved estimates cannot be edited");
+    await projectAccess(req.user, current.project_id, db);
+    await projectAccess(req.user, input.project_id, db);
+    const { rows } = await db.query(
+      "UPDATE estimates SET project_id=$1,title=$2,client_email=$3,currency=$4,items=$5,notes=$6,pdf_language=$7,status='draft',approval_hash=NULL WHERE id=$8 RETURNING *",
+      [input.project_id, input.title, input.client_email.toLowerCase(), input.currency, JSON.stringify(input.items), input.notes, input.pdf_language, estimateId],
+    );
+    await audit(db, { projectId: input.project_id, user: req.user, action: `Updated EST-${current.number}` });
+    return rows[0];
+  });
+  res.json(publicEstimate(result));
 });
 app.delete("/api/estimates/:id", roles("admin"), async (req, res) => {
   const estimateId = id.parse(req.params.id);
@@ -651,8 +673,9 @@ app.get(
 );
 app.post("/api/estimates/:id/send", roles("admin"), async (req, res) => {
   await transaction(async (db) => {
-    const e = await estimateAccess(req.user, req.params.id, db);
-    await db.query("SELECT id FROM estimates WHERE id=$1 FOR UPDATE", [e.id]);
+    const estimateId = id.parse(req.params.id);
+    await db.query("SELECT id FROM estimates WHERE id=$1 FOR UPDATE", [estimateId]);
+    const e = await estimateAccess(req.user, estimateId, db);
     const current = (
       await db.query("SELECT status FROM estimates WHERE id=$1", [e.id])
     ).rows[0];

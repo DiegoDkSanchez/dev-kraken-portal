@@ -655,6 +655,39 @@ test(
       assert.equal((await query("SELECT 1 FROM invitations WHERE token_hash=$1", [digest(raw)])).rowCount, 0);
       assert.equal((await call().delete(`/api/invitations/${invitation.id}`).set(auth("admin"))).status, 404);
     });
+    await t.test("edits estimates with PDF language, revokes sent links, and protects approved estimates", async () => {
+      const input = { project_id: project.id, title: "Editable estimate", client_email: client.email,
+        currency: "USD", notes: "Keep these notes", items: [{ description: "Setup", quantity: 1, rate: 100 }] };
+      const created = await call().post("/api/estimates").set(auth("admin")).send(input);
+      assert.equal(created.status, 201);
+      assert.equal(created.body.pdf_language, "en");
+      const path = `/api/estimates/${created.body.id}`;
+      const edited = { ...input, title: "Revised estimate", pdf_language: "es", items: [
+        { description: "Setup", quantity: 2, rate: 100, billing_period: "initial" },
+        { description: "Support", quantity: 1, rate: 25, billing_period: "monthly" },
+      ] };
+      for (const role of ["client", "developer"])
+        assert.equal((await call().put(path).set(auth(role)).send(edited)).status, 403);
+      assert.equal((await call().put(path).set(auth("admin")).send({ ...edited, pdf_language: "fr" })).status, 400);
+      const updated = await call().put(path).set(auth("admin")).send(edited);
+      assert.equal(updated.status, 200);
+      assert.equal(updated.body.title, edited.title);
+      assert.equal(updated.body.pdf_language, "es");
+      assert.deepEqual(updated.body.items, edited.items);
+      const oldToken = token();
+      await query("UPDATE estimates SET status='sent', approval_hash=$1 WHERE id=$2", [digest(oldToken), created.body.id]);
+      assert.equal((await call().get(`/api/approval/${oldToken}`)).status, 200);
+      const revised = await call().put(path).set(auth("admin")).send({ ...edited, pdf_language: "en" });
+      assert.equal(revised.status, 200);
+      assert.equal(revised.body.status, "draft");
+      assert.equal(revised.body.pdf_language, "en");
+      assert.equal((await call().get(`/api/approval/${oldToken}`)).status, 404);
+      assert.equal((await query("SELECT approval_hash FROM estimates WHERE id=$1", [created.body.id])).rows[0].approval_hash, null);
+      await query("UPDATE estimates SET status='approved' WHERE id=$1", [created.body.id]);
+      assert.equal((await call().put(path).set(auth("admin")).send(edited)).status, 409);
+      assert.equal((await call().put(`/api/estimates/${randomUUID()}`).set(auth("admin")).send(edited)).status, 404);
+      assert.ok((await query("SELECT 1 FROM history WHERE project_id=$1 AND action=$2", [project.id, `Updated EST-${created.body.number}`])).rowCount);
+    });
     await t.test("only admins delete projects and all dependent records", async () => {
       for (const role of ["developer","client"])
         assert.equal((await call().delete(`/api/projects/${project.id}`).set(auth(role))).status,403);

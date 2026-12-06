@@ -28,3 +28,5 @@ CREATE TABLE IF NOT EXISTS project_files (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS project_files_project_idx ON project_files(project_id);
+
+ALTER TABLE estimates ADD COLUMN IF NOT EXISTS pdf_language text NOT NULL DEFAULT 'en' CHECK (pdf_language IN ('en', 'es'));
