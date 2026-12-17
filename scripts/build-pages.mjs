@@ -4,7 +4,7 @@ import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 const output = new URL('../dist/pages/', import.meta.url);
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const name of ['index.html', 'privacy.html', 'styles.css', 'script.js', 'catalog.js', 'contact-api.js', 'assets']) {
+for (const name of ['index.html', 'app-ads.txt', 'privacy.html', 'styles.css', 'script.js', 'catalog.js', 'contact-api.js', 'assets']) {
   await cp(new URL(`../landing/${name}`, import.meta.url), new URL(name, output), { recursive: true });
 }
 await cp(new URL('../dist/portal/browser/', import.meta.url), new URL('portal/', output), { recursive: true });
